@@ -24,12 +24,12 @@ docker run --rm \
   -e FORMAN_BASE_ORIGIN=http://localhost:3000 \
   -e FORMAN_SESSION_SECRET="$(openssl rand -hex 32)" \
   -e FORMAN_ALTCHA_SECRET="$(openssl rand -hex 32)" \
-  -e FORMAN_INITIAL_ADMIN_PASSWORD=forman-local-demo-password \
+  -e FORMAN_INITIAL_ADMIN_PASSWORD=forman \
   ghcr.io/xtelag/forman:latest
 ```
 
 Open [http://localhost:3000](http://localhost:3000) and sign in as `forman` with
-the password `forman-local-demo-password`. Stopping the container deletes the
+the password `forman`. Stopping the container deletes the
 test data.
 
 ## Screenshots
