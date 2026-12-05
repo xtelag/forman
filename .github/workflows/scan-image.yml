@@ -2,7 +2,7 @@ name: Scan OCI image
 
 on:
   schedule:
-    - cron: '23 4 * * *'
+    - cron: '23 4 * * 1'
   workflow_dispatch:
   workflow_run:
     workflows: [Publish OCI image]
