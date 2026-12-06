@@ -11,6 +11,10 @@ on:
         required: true
         type: string
   workflow_call:
+    outputs:
+      published:
+        description: Whether a scanned candidate was promoted to the release tags
+        value: ${{ jobs.publish.outputs.published }}
     inputs:
       tag:
         required: true
@@ -30,6 +34,8 @@ jobs:
   publish:
     if: github.repository == 'xtelag/forman'
     runs-on: ubuntu-24.04
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     concurrency:
       group: publish-forman-oci
       cancel-in-progress: false
@@ -60,6 +66,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build, scan and publish the OCI image
+        id: publish
         shell: bash
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -147,3 +154,4 @@ jobs:
           docker buildx imagetools create \
             --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
             "$IMAGE@$candidate_digest"
+          echo 'published=true' >> "$GITHUB_OUTPUT"

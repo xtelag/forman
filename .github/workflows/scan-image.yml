@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
+      blocking: ${{ steps.scan.outputs.blocking }}
       tag: ${{ steps.scan.outputs.tag }}
       digest: ${{ steps.scan.outputs.digest }}
       revision: ${{ steps.scan.outputs.revision }}
@@ -71,7 +72,7 @@ jobs:
             blocking_total=$((blocking_total + blocking))
             fixable_os_total=$((fixable_os_total + fixable_os))
             if (( blocking > 0 )); then
-              printf '::error::%s fixable HIGH or CRITICAL findings on %s.\n' "$blocking" "$platform"
+              printf '::warning::%s fixable HIGH or CRITICAL findings on %s.\n' "$blocking" "$platform"
             fi
           done
 
@@ -86,11 +87,11 @@ jobs:
             IFS=$'\t' read -r version revision <<< "$release"
             printf 'tag=v%s\ndigest=%s\nrevision=%s\n' "$version" "$digest" "$revision" >> "$GITHUB_OUTPUT"
           fi
-          (( blocking_total == 0 ))
+          printf 'blocking=%s\n' "$blocking_total" >> "$GITHUB_OUTPUT"
 
   refresh:
     needs: scan
-    if: failure() && needs.scan.result == 'failure' && github.event_name == 'schedule' && needs.scan.outputs.tag != ''
+    if: needs.scan.result == 'success' && github.event_name == 'schedule' && needs.scan.outputs.tag != ''
     permissions:
       contents: read
       packages: write
@@ -99,3 +100,32 @@ jobs:
       tag: ${{ needs.scan.outputs.tag }}
       expected-digest: ${{ needs.scan.outputs.digest }}
       expected-revision: ${{ needs.scan.outputs.revision }}
+
+  result:
+    name: Verify scan outcome
+    needs: [scan, refresh]
+    if: >-
+      always() && github.repository == 'xtelag/forman' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Require a clean image or a verified refresh
+        env:
+          SCAN_RESULT: ${{ needs.scan.result }}
+          BLOCKING: ${{ needs.scan.outputs.blocking }}
+          REFRESH_RESULT: ${{ needs.refresh.result }}
+          REFRESH_PUBLISHED: ${{ needs.refresh.outputs.published }}
+        run: |
+          if [[ "$SCAN_RESULT" != success || ! "$BLOCKING" =~ ^[0-9]+$ ]]; then
+            echo "::error::The image scan did not complete successfully."
+            exit 1
+          fi
+          if [[ "$BLOCKING" == 0 ]]; then
+            echo "The scanned image has no fixable HIGH or CRITICAL findings."
+          elif [[ "$REFRESH_RESULT" == success && "$REFRESH_PUBLISHED" == true ]]; then
+            echo "The findings were resolved by a verified image refresh."
+          else
+            echo "::error::Fixable HIGH or CRITICAL findings remain unresolved."
+            exit 1
+          fi
