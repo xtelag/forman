@@ -118,7 +118,3 @@ for handlers that expect secure session cookies. The development server is separ
 
 `make e2e` runs Playwright against separate production builds on `localhost:3100` and `localhost:3101`.
 Playwright needs Chromium's Linux system libraries in the sandbox. [Makefile](Makefile) · [Project instructions](AGENTS.md) · [UI design rules](DESIGN.md)
-
-## License
-
-[MIT](LICENSE) · Telag
