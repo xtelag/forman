@@ -12,6 +12,7 @@ Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, value:
 if (typeof HTMLElement !== "undefined") {
   Object.defineProperty(HTMLElement.prototype, "hasPointerCapture", { configurable: true, value: () => false });
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: () => undefined });
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: () => undefined });
 }
 
 if (typeof window !== "undefined" && !window.matchMedia) {

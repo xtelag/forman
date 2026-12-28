@@ -125,7 +125,7 @@ describe("NewPipelineScreen", () => {
     render(<EditPipelineScreen pipeline={pipeline} />);
     await screen.findByLabelText("Name");
     fireEvent.click(
-      screen.getByRole("button", { name: /Action 1.*Transformation/ }),
+      screen.getByRole("button", { name: /Action\s?1.*Transformation/ }),
     );
     fireEvent.change(screen.getByLabelText(/^Action 1 name/), {
       target: { value: "Normalize contact" },
@@ -144,21 +144,21 @@ describe("NewPipelineScreen", () => {
   test("adding an Action collapses previous panels but preserves drafts and manual expansion", async () => {
     render(<EditPipelineScreen pipeline={pipeline} />);
     await screen.findByLabelText("Name");
-    fireEvent.click(screen.getByRole("button", { name: /Action 1.*Transformation/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Action\s?1.*Transformation/ }));
     fireEvent.change(screen.getByLabelText(/^Action 1 name/), { target: { value: "Unsaved first" } });
     fireEvent.click(screen.getByRole("button", { name: "Add Action" }));
     await waitFor(() => expect(screen.getByLabelText(/^Action 2 name/)).toHaveFocus());
-    expect(screen.getByRole("button", { name: /Action 1.*Transformation/ })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("button", { name: /Action 2.*Transformation/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Action\s?1.*Transformation/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /Action\s?2.*Transformation/ })).toHaveAttribute("aria-expanded", "true");
     fireEvent.change(screen.getByLabelText(/^Action 2 name/), { target: { value: "Unsaved second" } });
     fireEvent.click(screen.getByRole("button", { name: "Add Action" }));
     await waitFor(() => expect(screen.getByLabelText(/^Action 3 name/)).toHaveFocus());
-    expect(screen.getByRole("button", { name: /Action 2.*Transformation/ })).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(screen.getByRole("button", { name: /Action 1.*Transformation/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Action 2.*Transformation/ }));
+    expect(screen.getByRole("button", { name: /Action\s?2.*Transformation/ })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: /Action\s?1.*Transformation/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Action\s?2.*Transformation/ }));
     expect(screen.getByLabelText(/^Action 1 name/)).toHaveValue("Unsaved first");
     expect(screen.getByLabelText(/^Action 2 name/)).toHaveValue("Unsaved second");
-    expect(screen.getByRole("button", { name: /Action 3.*Transformation/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Action\s?3.*Transformation/ })).toHaveAttribute("aria-expanded", "true");
     expect(createPipelineAction).not.toHaveBeenCalled();
     expect(updatePipelineAction).not.toHaveBeenCalled();
   });
@@ -203,10 +203,10 @@ describe("NewPipelineScreen", () => {
     render(<EditPipelineScreen pipeline={twoActions} />);
     await screen.findByLabelText("Name");
     fireEvent.click(
-      screen.getByRole("button", { name: /Action 1.*Transformation/ }),
+      screen.getByRole("button", { name: /Action\s?1.*Transformation/ }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: /Action 2.*Transformation/ }),
+      screen.getByRole("button", { name: /Action\s?2.*Transformation/ }),
     );
     fireEvent.change(screen.getByLabelText(/^Action 1 name/), {
       target: { value: "Saved first" },
@@ -317,7 +317,7 @@ describe("NewPipelineScreen", () => {
     render(<EditPipelineScreen pipeline={pipeline} />);
     await screen.findByLabelText("Name");
     const action = screen.getByRole("button", {
-      name: /Action 1.*Transformation/,
+      name: /Action\s?1.*Transformation/,
     });
     fireEvent.click(action);
     expect(action).toHaveTextContent("Blocking · Cancel · 3 attempts");
@@ -350,17 +350,17 @@ test("reveals a late action save failure without losing the draft", async () => 
   const user = userEvent.setup();
   render(<EditPipelineScreen pipeline={pipeline} />);
   await user.click(
-    screen.getByRole("button", { name: /Action 1.*Transformation/ }),
+    screen.getByRole("button", { name: /Action\s?1.*Transformation/ }),
   );
   await user.type(screen.getByLabelText(/^Action 1 name/), " edited");
   await user.click(screen.getByRole("button", { name: "Save Action" }));
   await user.click(
-    screen.getByRole("button", { name: /Action 1.*Transformation/ }),
+    screen.getByRole("button", { name: /Action\s?1.*Transformation/ }),
   );
   await act(async () => reject(new Error("offline")));
   await waitFor(() =>
     expect(
-      screen.getByRole("button", { name: /Action 1.*Transformation/ }),
+      screen.getByRole("button", { name: /Action\s?1.*Transformation/ }),
     ).toHaveAttribute("aria-expanded", "true"),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -383,7 +383,7 @@ test.each([
   const user = userEvent.setup();
   render(<EditPipelineScreen pipeline={pipeline} />);
   await user.click(
-    screen.getByRole("button", { name: /Action 1.*Transformation/ }),
+    screen.getByRole("button", { name: /Action\s?1.*Transformation/ }),
   );
   await user.click(screen.getByRole("combobox", { name: "Action 1 type" }));
   await user.click(screen.getByRole("option", { name: type }));
@@ -418,7 +418,7 @@ test("successful move retry clears its previous error", async () => {
   await user.click(screen.getByRole("button", {name: "Move Action 1 down"}));
   expect(await screen.findByRole("alert")).toHaveTextContent("could not be moved");
   await user.click(screen.getByRole("button", {name: "Move Action 1 down"}));
-  await screen.findByRole("button", {name: /Action 1\. Second/});
+  await screen.findByRole("button", {name: /Action\s?1\. Second/});
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
@@ -427,7 +427,7 @@ test("shows JSONata rejection at the expression and clears it when corrected", a
   updatePipelineAction.mockRejectedValueOnce(new AdminApiError(400, "Invalid JSONata transformation: Unexpected end"));
   render(<EditPipelineScreen pipeline={pipeline} />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", {name: /Action 1\. Normalize/}));
+  await user.click(screen.getByRole("button", {name: /Action\s?1\. Normalize/}));
   const expression = screen.getByRole("textbox", {name: "Transformation (JSONata)"});
   fireEvent.change(expression, {target: {value: "("}});
   await user.click(screen.getByRole("button", {name: "Save Action"}));
@@ -440,7 +440,7 @@ test("shows JSONata rejection at the expression and clears it when corrected", a
 test("prefills Email subject from Source and defaults to Formatted", async () => {
   const user = userEvent.setup();
   render(<EditPipelineScreen pipeline={pipeline} />);
-  await user.click(screen.getByRole("button", { name: /Action 1.*Transformation/ }));
+  await user.click(screen.getByRole("button", { name: /Action\s?1.*Transformation/ }));
   await user.click(screen.getByRole("combobox", { name: "Action 1 type" }));
   await user.click(screen.getByRole("option", { name: "E-mail" }));
   expect(screen.getByRole("textbox", { name: /^Subject/ })).toHaveValue("Contact");
@@ -454,7 +454,7 @@ test("prefills Email subject from Source and defaults to Formatted", async () =>
 test("existing Email Actions keep JSON and their original subject", async () => {
   const existing = { ...pipeline, steps: [{ ...pipeline.steps[0], type: "email" as const, name: "Mail", configuration: { recipients: ["to@example.test"] } }] };
   render(<EditPipelineScreen pipeline={existing} />);
-  await userEvent.setup().click(screen.getByRole("button", { name: /Action 1.*Mail/ }));
+  await userEvent.setup().click(screen.getByRole("button", { name: /Action\s?1.*Mail/ }));
   expect(screen.getByRole("textbox", { name: /^Subject/ })).toHaveValue("Forman pipeline output");
   expect(screen.getByRole("combobox", { name: "Content format" })).toHaveValue("JSON");
   expect(screen.getByRole("button", { name: "Save Action" })).toBeDisabled();
@@ -463,7 +463,7 @@ test("existing Email Actions keep JSON and their original subject", async () => 
 test("a Source rename does not replace a saved Email subject", async () => {
   const existing = { ...pipeline, sourceName: "Renamed Source", steps: [{ ...pipeline.steps[0], type: "email" as const, name: "Mail", configuration: { recipients: ["to@example.test"], subject: "Original Source", contentFormat: "formatted" } }] };
   render(<EditPipelineScreen pipeline={existing} />);
-  await userEvent.setup().click(screen.getByRole("button", { name: /Action 1.*Mail/ }));
+  await userEvent.setup().click(screen.getByRole("button", { name: /Action\s?1.*Mail/ }));
   expect(screen.getByRole("textbox", { name: /^Subject/ })).toHaveValue("Original Source");
 });
 
@@ -473,7 +473,7 @@ test.each([
 ])("Email validation identifies recipients (%s), not a filled name", async (recipients, message) => {
   const existing = { ...pipeline, steps: [{ ...pipeline.steps[0], type: "email" as const, name: "Mail", configuration: { recipients: ["to@example.test"], subject: "Contact" } }] };
   render(<EditPipelineScreen pipeline={existing} />);
-  await userEvent.setup().click(screen.getByRole("button", { name: /Action 1.*Mail/ }));
+  await userEvent.setup().click(screen.getByRole("button", { name: /Action\s?1.*Mail/ }));
   const field = screen.getByRole("textbox", { name: /Recipients/ });
   fireEvent.change(field, { target: { value: recipients } });
   fireEvent.click(screen.getByRole("button", { name: "Save Action" }));
@@ -494,7 +494,7 @@ test.each([
   listSources.mockResolvedValue([]);
   const user = userEvent.setup();
   render(<EditPipelineScreen pipeline={{ ...pipeline, steps: [{ ...pipeline.steps[0], type: type as typeof pipeline.steps[0]["type"], configuration }] }} />);
-  await user.click(screen.getByRole("button", { name: /Action 1\. Normalize/ }));
+  await user.click(screen.getByRole("button", { name: /Action\s?1\. Normalize/ }));
   await user.type(screen.getByLabelText(/^Action 1 name/), " edited");
   await user.click(screen.getByRole("button", { name: "Save Action" }));
   const field = screen.getByLabelText(label, { exact: false });
@@ -509,7 +509,7 @@ test("keeps a configured CouchDB password optional when saving other fields", as
   const before = updatePipelineAction.mock.calls.length;
   const user = userEvent.setup();
   render(<EditPipelineScreen pipeline={{ ...pipeline, steps: [{ ...pipeline.steps[0], type: "couchdb", configuration: { url: "https://db.example.test", database: "archive", username: "user", passwordConfigured: true } }] }} />);
-  await user.click(screen.getByRole("button", { name: /Action 1\. Normalize/ }));
+  await user.click(screen.getByRole("button", { name: /Action\s?1\. Normalize/ }));
   await user.type(screen.getByLabelText(/^Action 1 name/), " edited");
   expect(screen.getByLabelText("Password", { exact: false })).not.toBeRequired();
   await user.click(screen.getByRole("button", { name: "Save Action" }));
@@ -521,7 +521,7 @@ test("allows typing recipients on separate lines and trims them only for saving"
   updatePipelineAction.mockResolvedValue(pipeline);
   const user = userEvent.setup();
   render(<EditPipelineScreen pipeline={{ ...pipeline, steps: [{ ...pipeline.steps[0], type: "email", configuration: { recipients: ["first@example.test"], subject: "Contact" } }] }} />);
-  await user.click(screen.getByRole("button", { name: /Action 1\. Normalize/ }));
+  await user.click(screen.getByRole("button", { name: /Action\s?1\. Normalize/ }));
   const recipients = screen.getByRole("textbox", { name: /Recipients/ });
   await user.click(recipients);
   await user.keyboard("{End}{Enter}second@example.test");
