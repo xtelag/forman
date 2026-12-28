@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { popupScriptPath } from "@/shared/popup-script-path";
 import { Button } from "@mantine/core";
 
 type PopupWidget = { destroy: () => void };
@@ -40,7 +41,7 @@ function loadWidget() {
     const script = document.createElement("script");
     script.async = true;
     script.dataset.formanPopupPreviewWidget = "true";
-    script.src = "/public/pop-up-v1.js";
+    script.src = popupScriptPath;
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener(
       "error",

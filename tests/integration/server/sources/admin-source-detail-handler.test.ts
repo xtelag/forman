@@ -106,6 +106,7 @@ describe("admin Source detail handler", () => {
     expect(Boolean(integration.browserJavaScript)).toBe(type === "one-shot");
     expect(Boolean(integration.browserHtml)).toBe(type === "one-shot");
     expect(Boolean(integration.popupSource)).toBe(type === "one-shot");
+    if (type === "one-shot") expect(integration.popupSource).toContain("/public/pop-up.js");
     expect(Boolean(integration.sessionJavaScript)).toBe(type === "session");
     expect(Boolean(integration.sessionReactJsx)).toBe(type === "session");
     expect(Boolean(integration.m2mCurl)).toBe(type === "m2m");

@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { SourcePage } from "@/components/public/source-page";
@@ -697,4 +698,48 @@ test("clears only the verification notice when ALTCHA becomes verified", async (
   const widget = view.container.querySelector("altcha-widget")!;
   fireEvent(widget, new CustomEvent("statechange", {detail: {state: "verified"}}));
   expect(screen.queryByText("Complete the verification before saving.")).not.toBeInTheDocument();
+});
+
+test("renders the initial fields on the server but blocks input until hydration", () => {
+  const html = renderToString(<SourcePage page={{ ...page, sessionsEnabled: true }} />);
+  const root = document.createElement("div");
+  root.innerHTML = html;
+  expect(root.querySelector("#field-name")).not.toBeNull();
+  expect(root.querySelector("section")?.hidden).toBe(true);
+  expect(root.querySelector("form")?.closest("[inert]")).not.toBeNull();
+});
+
+test("validation animates back to the missing field and focuses it", async () => {
+  invitation();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({
+    ...savedSession, payload: { ...savedSession.payload, name: "" },
+  })));
+  const view = render(<SourcePage page={{ ...page, sessionsEnabled: true }} />);
+  await screen.findByLabelText("Email");
+  const section = view.container.querySelector("section")!;
+  const animate = vi.fn(() => ({ cancel: vi.fn() }));
+  Object.assign(section, { animate });
+  Object.assign(view.container.querySelector("form")!, {
+    animate: () => ({ cancel: vi.fn() }),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+  await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+  expect(animate).toHaveBeenCalledOnce();
+});
+
+test("opening a session keeps navigation stable until the step update completes", async () => {
+  let complete!: (value: ReturnType<typeof response>) => void;
+  const update = new Promise((resolve) => { complete = resolve; });
+  const fetch = vi.fn().mockResolvedValueOnce(response()).mockReturnValueOnce(update);
+  vi.stubGlobal("fetch", fetch);
+  render(<SourcePage page={{ ...page, sessionsEnabled: true }} />);
+  const next = screen.getByRole("button", { name: "Next" });
+  await userEvent.click(next);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(next).toBeDisabled();
+  expect(next).toHaveTextContent("Next");
+  expect(screen.queryByText("Copy resume link")).not.toBeInTheDocument();
+  complete(response());
+  expect(await screen.findByLabelText("Email")).toBeVisible();
+  expect(screen.getByText("Copy resume link")).toBeVisible();
 });

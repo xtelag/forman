@@ -22,6 +22,7 @@ import { formLayout } from "@/shared/form-layout";
 import {
   createElement,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -94,7 +95,8 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
   const [currentPage, setCurrentPage] = useState(steps[0]);
   const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(true);
+  const [hydrated, setHydrated] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [retryAfter, setRetryAfter] = useState(0);
   const [dirty, setDirty] = useState(false);
@@ -119,6 +121,37 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
   const pending = useRef<Update | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const previousHeight = useRef<number | null>(null);
+
+  function changeStep(target: number) {
+    if (target === currentPage) return;
+    previousHeight.current = card.current?.getBoundingClientRect().height ?? null;
+    setCurrentPage(target);
+  }
+
+  useLayoutEffect(() => {
+    const section = card.current;
+    const from = previousHeight.current;
+    previousHeight.current = null;
+    if (!section || from === null) return;
+    heading.current?.focus();
+    if (!section.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+
+    const to = section.getBoundingClientRect().height;
+    const timing = { duration: 180, easing: "ease-out" };
+    const resize = section.animate(
+      { height: [from + "px", to + "px"], overflow: ["clip", "clip"] },
+      timing,
+    );
+    const fade = form.current?.animate({ opacity: [0.65, 1] }, timing);
+    return () => {
+      resize.cancel();
+      fade?.cancel();
+    };
+  }, [currentPage]);
+
   const initialRead = useRef<{
     pageId: string;
     key: string;
@@ -183,7 +216,7 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
     setDirty(false);
     setAnswers(session.payload);
     setRawInputs({});
-    setCurrentPage(
+    changeStep(
       steps.includes(session.meta.currentPage)
         ? session.meta.currentPage
         : steps[0],
@@ -280,7 +313,8 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
   /* Hydrate browser-only invitations. Reuse the request across development effect replay,
      and ignore responses belonging to a cleaned-up effect. */
   /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setHydrated(true);
     let cancelled = false;
     const fragment = new URLSearchParams(window.location.hash.slice(1));
     if (fragment.has("session") && !page.preview) {
@@ -294,6 +328,7 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
         loadingFailure(new PageRequestError(401));
         return;
       }
+      setReady(false);
       setBusy(true);
       setNotice(messages.loading);
       if (
@@ -357,7 +392,7 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
     setInvalid(failures);
     if (!failures.length) return true;
     const field = page.fields.find((field) => field.name === failures[0].name)!;
-    if (page.sessionsEnabled) setCurrentPage(field.page);
+    if (page.sessionsEnabled) changeStep(field.page);
     setNotice(messages.invalid);
     setTimeout(
       () => document.getElementById(`field-${field.name}`)?.focus(),
@@ -397,10 +432,9 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
     )
       return;
     if (page.preview) {
-      setCurrentPage(target);
+      changeStep(target);
       if (final) finish();
       else setNotice(messages.preview);
-      heading.current?.focus();
       return;
     }
     saving.current = true;
@@ -416,7 +450,6 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
             protection: protection(values),
           });
           opened.current = true;
-          setHasSession(true);
           revision.current = session.revision;
           rememberLink();
           if (session.status === "completed") {
@@ -435,7 +468,6 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
         };
         const saved = await sessionCall(pending.current);
         restore(saved);
-        heading.current?.focus();
       } else {
         const values = new FormData(form.current!);
         const proof = protection(values);
@@ -464,6 +496,8 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
         finish();
       }
     } catch (error) {
+      // Keep the resume link on a failed update, not between open and update.
+      if (opened.current) setHasSession(true);
       failure(error);
     } finally {
       saving.current = false;
@@ -629,6 +663,9 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
         <Box px={{ base: "md", sm: "xl" }} py={{ base: "lg", sm: 48 }}>
         <Paper
           component="section"
+          ref={card}
+          hidden={!page.preview && !hydrated}
+          suppressHydrationWarning
           mx="auto"
           maw={theme.width}
           miw={0}
@@ -637,6 +674,11 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
           p={{ base: 24, sm: 32 }}
           style={{ backgroundColor: theme.surface, borderColor: border }}
         >
+          {/* Fragments never reach SSR. Early reveal is optional: if blocked,
+              hydration still resolves the session before showing any fields. */}
+          {!page.preview && (
+            <script>{`if(!new URLSearchParams(location.hash.slice(1)).has("session"))document.currentScript.parentElement.hidden=false`}</script>
+          )}
           <Stack gap="lg">
             {config.logoUrl && !logoFailed ? (
               <Box
@@ -815,6 +857,8 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
                 ) : null}
                 <form
                   ref={form}
+                  inert={!hydrated}
+                  aria-busy={busy}
                   aria-label={page.title}
                   noValidate
                   onSubmit={(event) => {
@@ -1032,7 +1076,7 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
                               ) : null}
                               <Button
                                 ml="auto"
-                                loading={busy}
+                                aria-busy={busy}
                                 style={primary}
                                 disabled={busy || retryAfter > 0 || !ready}
                                 type="submit"
@@ -1042,22 +1086,17 @@ export function SourcePage({ page }: { page: PublicPageModel }) {
                                   )
                                 }
                               >
-                                {busy
-                                  ? text(messages.saving)
-                                  : index === steps.length - 1
-                                    ? text(messages.submit)
-                                    : text(messages.next)}
+                                {index === steps.length - 1
+                                  ? text(messages.submit)
+                                  : text(messages.next)}
                               </Button>
                             </>
                           )}
                         </Group>
                       ) : null}
-                      <VisuallyHidden role="status" aria-live="polite">
+                      <Text size="sm" c="dimmed" role="status" aria-live="polite" mih="1lh">
                         {routineNotice ? notice : ""}
-                      </VisuallyHidden>
-                      {routineNotice && notice && !busy ? (
-                        <Text size="sm" c="dimmed">{notice}</Text>
-                      ) : null}
+                      </Text>
                     </Stack>
                   </Stack>
                 </form>

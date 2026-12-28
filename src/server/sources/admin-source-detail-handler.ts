@@ -1,3 +1,4 @@
+import { popupScriptPath } from "@/shared/popup-script-path";
 import { sessionSettings } from "../source-sessions/session-service";
 import { integrationFields } from "./integration-fields";
 import { getAdministratorSessionFromCookie } from "@/server/auth/request-auth";
@@ -29,7 +30,7 @@ export function createAdminSourceDetailHandler({ baseUrl, database }: { baseUrl:
     const serverTokenPrefix = source.type === "m2m" ? storedServerTokenPrefix ?? (await issueServerSubmissionToken(database, source.id)).prefix : null;
     const submissionUrl = new URL(`/api/submit/${source.sourceId}`, baseUrl).toString();
     const challengeUrl = new URL(`/api/challenge/${source.sourceId}`, baseUrl).toString();
-    const popupScriptUrl = new URL("/public/pop-up-v1.js", baseUrl).toString();
+    const popupScriptUrl = new URL(popupScriptPath, baseUrl).toString();
     const examplesAvailable = Boolean(source.fieldDefinitionSource?.trim());
     const {fields,payload,warnings} = examplesAvailable ? integrationFields(source.fieldDefinitionSource) : {fields: [], payload: {}, warnings: []};
     const sessionEnabled = source.type === "session";

@@ -22,7 +22,7 @@ describe("SourceCodeBlock", () => {
     const user = userEvent.setup();
     const writeToClipboard = vi.fn().mockResolvedValue(undefined);
     const popupRecipe =
-      '<script src="https://forman.test/public/pop-up-v1.js" defer></script>\n<script>forman("create", { sourceId: "contact-form", fields: [{ name: "email", label: "Email", type: "email" }] })</script>';
+      '<script src="https://forman.test/public/pop-up.js" defer></script>\n<script>forman("create", { sourceId: "contact-form", fields: [{ name: "email", label: "Email", type: "email" }] })</script>';
     render(
       <SourceCodeBlock
         code={popupRecipe}

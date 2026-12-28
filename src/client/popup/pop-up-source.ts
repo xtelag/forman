@@ -1,4 +1,4 @@
-export const popUpV1Source = String.raw`(function () {
+export const popUpSource = String.raw`(function () {
   "use strict";
 
   var script = document.currentScript;
@@ -136,17 +136,21 @@ export const popUpV1Source = String.raw`(function () {
   }
 
   function addStyles() {
-    if (document.getElementById("forman-popup-v1-styles")) return;
+    if (document.getElementById("forman-popup-styles")) return;
     var style = document.createElement("style");
-    style.id = "forman-popup-v1-styles";
+    style.id = "forman-popup-styles";
     style.textContent = "[data-forman-widget],[data-forman-widget] *{box-sizing:border-box}" +
       "[data-forman-floating-trigger]{position:fixed;right:1.25rem;bottom:1.25rem;z-index:2147483000;border:0;border-radius:999px;padding:.75rem 1rem;background:#111827;color:#fff;font:600 14px/1.25 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}" +
       "[data-forman-overlay]{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:1rem;background:rgba(15,23,42,.58)}" +
       "[data-forman-overlay][hidden]{display:none}" +
       "[data-forman-position=bottom-right]{align-items:end;justify-items:end}[data-forman-position=bottom-left]{align-items:end;justify-items:start}" +
-      "@keyframes forman-popup-fade{from{opacity:0}to{opacity:1}}@keyframes forman-popup-slide{from{opacity:0;transform:translateY(1.5rem)}to{opacity:1;transform:translateY(0)}}" +
-      "[data-forman-open=true][data-forman-animation=fade]{animation:forman-popup-fade .32s cubic-bezier(0.22,1,0.36,1)}[data-forman-open=true][data-forman-animation=slide]{animation:forman-popup-slide .32s cubic-bezier(0.22,1,0.36,1)}" +
-      "@media(prefers-reduced-motion:reduce){[data-forman-dialog][data-forman-animation]{animation:none}}" +
+      "@media(prefers-reduced-motion:no-preference){" +
+      "[data-forman-overlay][data-forman-motion]{transition:opacity .18s ease-out,display .18s allow-discrete}" +
+      "[data-forman-overlay][data-forman-motion][hidden]{opacity:0}" +
+      "[data-forman-dialog][data-forman-animation=slide]{transition:transform .18s ease-out}" +
+      "[data-forman-dialog][data-forman-animation=slide][data-forman-open=false]{transform:translateY(1.5rem)}" +
+      "@starting-style{[data-forman-overlay][data-forman-motion]{opacity:0}[data-forman-dialog][data-forman-animation=slide]{transform:translateY(1.5rem)}}" +
+      "}" +
       "[data-forman-dialog]{position:relative;width:min(32rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border-radius:.75rem;background:#fff;color:#111827;padding:1.5rem;box-shadow:0 24px 64px rgba(0,0,0,.28);font:400 16px/1.5 system-ui,sans-serif}" +
       "[data-forman-title]{margin:0;padding-right:2rem;font-size:1.25rem;line-height:1.35}" +
       "[data-forman-description]{margin:.5rem 0 0;color:#4b5563}" +
@@ -265,7 +269,7 @@ export const popUpV1Source = String.raw`(function () {
     var messages = Object.assign({}, defaultMessages, config.messages || {});
     addStyles();
     instanceCount += 1;
-    var idPrefix = "forman-popup-v1-" + instanceCount;
+    var idPrefix = "forman-popup-" + instanceCount;
     var titleText = config.title;
     var root = element("div", { "data-forman-widget": "" });
     var buttonColor = config.buttonColor || "#594aa5";
@@ -329,16 +333,20 @@ export const popUpV1Source = String.raw`(function () {
     root.appendChild(overlay);
     document.body.appendChild(root);
 
+    var motion = config.animation !== "none";
+    if (motion) overlay.setAttribute("data-forman-motion", "");
     var opener = null;
     function openDialog(event) {
       if (event) event.preventDefault();
       opener = trigger;
+      overlay.removeAttribute("inert");
       overlay.hidden = false;
       dialog.setAttribute("data-forman-open", "true");
       close.focus();
     }
     function closeDialog() {
       if (overlay.hidden) return;
+      overlay.setAttribute("inert", "");
       overlay.hidden = true;
       dialog.setAttribute("data-forman-open", "false");
       if (opener && typeof opener.focus === "function") opener.focus();
@@ -385,15 +393,30 @@ export const popUpV1Source = String.raw`(function () {
     }
     document.addEventListener("keydown", onKeydown);
 
+    var resize;
     function showState(kind, message) {
+      var animate = motion && !overlay.hidden && dialog.animate &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var from = animate && dialog.getBoundingClientRect().height;
+      if (resize) resize.cancel();
       state.hidden = false;
       state.setAttribute("data-forman-state", kind);
       state.setAttribute("role", kind === "error" ? "alert" : "status");
       state.textContent = message;
+      if (from) {
+        var to = dialog.getBoundingClientRect().height;
+        if (from !== to) {
+          resize = dialog.animate(
+            { height: [from + "px", to + "px"], overflow: ["clip", "clip"] },
+            { duration: 180, easing: "ease-out" }
+          );
+        }
+      }
     }
 
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
+      if (submit.disabled) return;
       submit.disabled = true;
       showState("loading", messages.sending);
       if (config.preview) {
@@ -402,6 +425,7 @@ export const popUpV1Source = String.raw`(function () {
         submit.disabled = false;
         return;
       }
+      var locked = [];
       try {
         var body = new URLSearchParams();
         var formData = new FormData(form);
@@ -426,6 +450,9 @@ export const popUpV1Source = String.raw`(function () {
         formData.forEach(function (value, name) {
           if (!config.fields.some(function (field) { return field.name === name; }) && typeof value === "string") body.append(name, value);
         });
+        // Disabled fields are omitted from FormData, so lock only after serialization.
+        locked = Array.from(form.querySelectorAll("input:enabled, textarea:enabled, select:enabled"));
+        locked.forEach(function (control) { control.disabled = true; });
         var response = await fetch(sourceApiOrigin + "/api/submit/" + encodeURIComponent(config.sourceId), {
           method: "POST",
           headers: {
@@ -456,6 +483,7 @@ export const popUpV1Source = String.raw`(function () {
       } catch (_requestError) {
         showState("error", messages.error);
       } finally {
+        locked.forEach(function (control) { control.disabled = false; });
         submit.disabled = false;
       }
     });

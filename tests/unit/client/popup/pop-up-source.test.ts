@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { integrationFields } from "@/server/sources/integration-fields";
 import { createPopupSourceSnippet } from "@/server/sources/integration-snippets";
 
-import { popUpV1Source } from "@/client/popup/pop-up-v1-source";
+import { popUpSource } from "@/client/popup/pop-up-source";
 
 type PopupConfig = {
   messages?: unknown;
@@ -57,7 +57,7 @@ async function loadWidget(
   doms.push(dom);
 
   const script = dom.window.document.createElement("script");
-  script.src = "https://forman.example.test/public/pop-up-v1.js";
+  script.src = "https://forman.example.test/public/pop-up.js";
   Object.defineProperty(dom.window.document, "currentScript", { configurable: true, value: script });
 
   const fetch = options.fetch ?? vi.fn().mockResolvedValue({
@@ -73,7 +73,7 @@ async function loadWidget(
     forman("create", popupConfig);
   `);
 
-  dom.window.eval(popUpV1Source);
+  dom.window.eval(popUpSource);
   await flush();
 
   return { document: dom.window.document, fetch, window: dom.window };
@@ -84,7 +84,7 @@ afterEach(() => {
   while (doms.length > 0) doms.pop()?.window.close();
 });
 
-describe("pop-up-v1 browser source", () => {
+describe("pop-up browser source", () => {
   test("drains the pre-load queue, creates the default floating trigger, and requests encoded form capabilities", async () => {
     const { document, fetch } = await loadWidget(baseConfig);
 
@@ -153,7 +153,7 @@ describe("pop-up-v1 browser source", () => {
     expect(error).toHaveBeenCalledTimes(1);
     expect(error.mock.calls[0]?.[0]).toMatch(/trigger must match exactly one element/);
     expect(document.querySelector("[data-forman-widget]")).toBeNull();
-    expect(document.querySelector("#forman-popup-v1-styles")).toBeNull();
+    expect(document.querySelector("#forman-popup-styles")).toBeNull();
   });
 
   test.each(["title", "submitLabel"] as const)("rejects a whitespace-only %s before fetching capabilities", async (label) => {
@@ -281,16 +281,22 @@ describe("pop-up-v1 browser source", () => {
     const { document, window } = await loadWidget(baseConfig, { fetch });
     document.querySelector<HTMLButtonElement>("[data-forman-floating-trigger]")!.click();
     const form = document.querySelector<HTMLFormElement>("[data-forman-form]")!;
+    const input = form.querySelector<HTMLInputElement>("input")!;
+    input.value = "test@example.test";
     const initialUrl = window.location.href;
     const submitEvent = new window.Event("submit", { bubbles: true, cancelable: true });
     expect(form.dispatchEvent(submitEvent)).toBe(false);
     expect(submitEvent.defaultPrevented).toBe(true);
+    expect(input).toBeDisabled();
+    form.dispatchEvent(new window.Event("submit", { cancelable: true }));
+    expect(fetch).toHaveBeenCalledTimes(2);
     await flush();
 
     expect(document.querySelectorAll('[data-forman-state]:not([hidden])')).toHaveLength(1);
     expect(document.querySelector('[data-forman-state]:not([hidden])')).toHaveTextContent("Sending");
     expect(fetch.mock.calls[1]?.[0]).toBe("https://forman.example.test/api/submit/contact%2Fform");
     const postOptions = fetch.mock.calls[1]?.[1] as RequestInit;
+    expect(String(postOptions.body)).toContain("email=test%40example.test");
     expect(postOptions.method).toBe("POST");
     expect(postOptions.headers).toEqual({
       Accept: "application/json",
@@ -304,6 +310,7 @@ describe("pop-up-v1 browser source", () => {
     await flush();
     expect(document.querySelectorAll('[data-forman-state]:not([hidden])')).toHaveLength(1);
     expect(document.querySelector('[data-forman-state]:not([hidden])')).toHaveTextContent("Response submitted.");
+    expect(input).toBeEnabled();
     expect(window.location.href).toBe(initialUrl);
   });
 
@@ -520,4 +527,15 @@ test.each([undefined, "", "   "])("requires an explicit non-empty title (%j)", a
   const { document, fetch } = await loadWidget({ ...baseConfig, title });
   expect(document.querySelector("[data-forman-widget]")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("closing makes the overlay inert and reopening immediately restores interaction", async () => {
+  const { document } = await loadWidget(baseConfig);
+  const overlay = document.querySelector("[data-forman-overlay]");
+  document.querySelector("[data-forman-floating-trigger]").click();
+  document.querySelector("[data-forman-close]").click();
+  expect(overlay).toHaveAttribute("inert");
+  document.querySelector("[data-forman-floating-trigger]").click();
+  expect(overlay).not.toHaveAttribute("inert");
+  expect(document.activeElement).toBe(document.querySelector("[data-forman-close]"));
 });

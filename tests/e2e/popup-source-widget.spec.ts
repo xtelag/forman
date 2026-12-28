@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
+import { watchFade } from "./support/form-motion";
 import { ensureE2eRateLimits } from "./support/rate-limits";
 
 type PopupField = {
@@ -99,7 +100,7 @@ async function loadQueuedWidget(page: Page, configuration: PopupConfiguration) {
     queuedForman("create", config);
 
     const script = document.createElement("script");
-    script.src = "/public/pop-up-v1.js";
+    script.src = "/public/pop-up.js";
     document.head.appendChild(script);
   }, configuration);
 
@@ -136,7 +137,10 @@ test("queued floating widget submits on-page and stores the submission", async (
 
   const trigger = page.locator("[data-forman-floating-trigger]");
   await expect(trigger).toHaveText("Contact support");
+  const overlay = page.locator("[data-forman-overlay]");
+  const opening = await watchFade(overlay);
   await trigger.click();
+  await opening(true);
 
   const dialog = page.getByRole("dialog", { name: "Contact support" });
   await expect(dialog).toBeVisible();
@@ -153,7 +157,11 @@ test("queued floating widget submits on-page and stores the submission", async (
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reopening = await watchFade(overlay);
   await trigger.click();
+  await reopening(false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   const email = `popup-${testInfo.project.name}-${testInfo.retry}@example.test`;
   await page.getByLabel("Email address").fill(email);
@@ -169,11 +177,8 @@ test("queued floating widget submits on-page and stores the submission", async (
   await expect(page).toHaveURL(hostUrl);
 
   await page.goto(`/app/submissions?search=${encodeURIComponent(email)}`);
-  const submissionLink = page.locator('a[href^="/app/submissions/"]').filter({visible:true}).first();
-  await expect(submissionLink).toBeVisible();
-  await submissionLink.click();
-  // The Submission payload opens in the Fields view.
-  const payload = page.locator('[data-slot="resource-section"]', { hasText: "Payload" });
+  await page.getByRole("cell", { name, exact: true }).click();
+  const payload = page.locator('[data-slot="resource-section"]', { hasText: "Data" });
   await expect(payload).toContainText(email);
   await expect(payload).toContainText("A stored popup message");
 });

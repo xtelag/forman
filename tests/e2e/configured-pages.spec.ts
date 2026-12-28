@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { watchFade } from "./support/form-motion";
 import { ensureE2eRateLimits } from "./support/rate-limits";
 
 // Local runs have no retries. Preserve evidence from the first failure too.
@@ -249,21 +250,28 @@ test("configured Pages save steps, resume elsewhere, preview safely and submit o
     if (new URL(request.url()).pathname.startsWith("/api/submit/")) previewIntakeRequests.push(request.url());
   };
   page.on("request", trackPreviewIntake);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`/app/preview/${hosted.pageId}`);
   await expect(
     page.getByText("Režim náhledu. Odpovědi se neodešlou a akce Pipeline se nespustí."),
   ).toBeVisible();
+  const previewFade = await watchFade(page.locator("main form"));
   await page.getByRole("button", { name: "Další", exact: true }).click();
   await expect(page.getByLabel("E-mail", { exact: true })).toBeVisible();
+  await previewFade(false);
   await page.getByLabel("E-mail", { exact: true }).fill("preview@example.test");
   await page.getByRole("button", { name: "Poslat", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Pipeline" })).toContainText("Náhled dokončen");
   expect(previewIntakeRequests).toEqual([]);
   page.off("request", trackPreviewIntake);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`${hosted.publicUrl}?who=Ada`);
   await expect(page.getByLabel("Jméno", { exact: true })).toHaveValue("Ada");
+  const stepFade = await watchFade(page.locator("main form"));
   await page.getByRole("button", { name: "Další", exact: true }).click();
   await expect(page.getByLabel("E-mail", { exact: true })).toBeVisible();
+  await stepFade(true);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(
     page.getByRole("button", { name: "Kopírovat odkaz pro pokračování", exact: true }),
   ).toBeVisible();
@@ -277,6 +285,16 @@ test("configured Pages save steps, resume elsewhere, preview safely and submit o
         : { width: 1280, height: 900 },
   });
   try {
+    // Hold back hydration: a resume URL must never paint the fresh first step.
+    const initial = await context.newPage();
+    await initial.route("**/_next/static/**", (route) =>
+      route.request().resourceType() === "script" ? route.abort() : route.continue(),
+    );
+    await initial.goto(link);
+    await expect(initial.locator("main section")).toBeAttached();
+    await expect(initial.locator("#field-name")).toBeHidden();
+    await initial.close();
+
     const resumed = await context.newPage();
     let rejectRead = true;
     await resumed.route(`**/api/submit/${source.sourceId}`, async (route) => {

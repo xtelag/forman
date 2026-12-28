@@ -94,7 +94,7 @@ const sourceDetail: AdminSourceDetailResponse = {
     reactJsx: "export function ContactForm() {}",
     m2mCurl: "curl --request POST https://forman.test/api/m2m/contact-form",
     popupSource:
-      '<script src="https://forman.test/public/pop-up-v1.js" defer></script>',
+      '<script src="https://forman.test/public/pop-up.js" defer></script>',
   },
   observedFieldNames: ["email"],
   submissionCount: 2,
